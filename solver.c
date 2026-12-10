@@ -11,13 +11,11 @@ void solve(void)
     int i, n, trial, hits;
     uint32_t stride;
 
-    // 1. Find block size
     cache_flush();
     cache_load(0);
     while (b < 31 && cache_load(1u << b))
         b++;
 
-    // 2. Find associativity E
     stride = 1u << (b + 9);
 
     for (n = 1; n <= 16; n++) {
@@ -36,7 +34,6 @@ void solve(void)
         }
     }
 
-    // 3. Find number of set bits s
     for (s = 0; s <= 9; s++) {
         stride = 1u << (b + s);
         cache_flush();
@@ -52,12 +49,10 @@ void solve(void)
             break;
     }
 
-    // 4. Find write allocation
     cache_flush();
     cache_store(0);
     write_allocate = cache_load(0);
 
-    // 5. Find replacement policy
     if (E > 1) {
         stride = 1u << (b + s);
         hits = 0;
