@@ -22,6 +22,43 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int i, j, k, c;
+    int partial[8];
+    int a;
+
+    // Blocking over columns and multiplication dimension
+    for (j = 0; j < N; j += 8) {
+        for (int kk = 0; kk < M; kk += 8) {
+
+            // Process all rows of A using the same B block
+            for (i = 0; i < N; i++) {
+
+                // Initialize partial sums
+                for (c = 0; c < 8 && j + c < N; c++) {
+                    partial[c] = 0;
+                }
+
+                // Compute one K block
+                for (k = kk; k < kk + 8 && k < M; k++) {
+
+                    a = A[i][k];
+
+                    for (c = 0; c < 8 && j + c < N; c++) {
+                        partial[c] += a * B[k][j + c];
+                    }
+                }
+
+                // Accumulate into C
+                for (c = 0; c < 8 && j + c < N; c++) {
+                    if (kk == 0) {
+                        C[i][j + c] = partial[c];
+                    } else {
+                        C[i][j + c] += partial[c];
+                    }
+                }
+            }
+        }
+    }
 }
 
 /*
