@@ -22,88 +22,81 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N]);
 char transpose_submit_desc[] = "Transpose submission";
 void transpose_submit(int M, int N, int A[N][M], int B[M][N])
 {
-    int i, j, k, l;
+   int i, j, k, l;
     int ii, jj;
-    int a1, a2, a3, a4;
-    int a5, a6, a7, a8;
+    int temp[8];
     int diag, diag_found;
 
-    // Special optimization for 64x64
-    if (M == 64 && N == 64) {
 
-        for (i = 0; i < 64; i += 8) {
-            for (j = 0; j < 64; j += 8) {
+if (M == 64 && N == 64) {
 
-                // Stage 1: transpose the upper half
-                for (k = i; k < i + 4; k++) {
+    for (i = 0; i < 64; i += 8) {
+        for (j = 0; j < 64; j += 8) {
 
-                    a1 = A[k][j];
-                    a2 = A[k][j + 1];
-                    a3 = A[k][j + 2];
-                    a4 = A[k][j + 3];
+            //必须要优化成寄存器才降低统计量
+            for (k = i; k < i + 4; k++) {
 
-                    a5 = A[k][j + 4];
-                    a6 = A[k][j + 5];
-                    a7 = A[k][j + 6];
-                    a8 = A[k][j + 7];
+                temp[0] = A[k][j];
+                temp[1] = A[k][j + 1];
+                temp[2] = A[k][j + 2];
+                temp[3] = A[k][j + 3];
+                temp[4] = A[k][j + 4];
+                temp[5] = A[k][j + 5];
+                temp[6] = A[k][j + 6];
+                temp[7] = A[k][j + 7];
 
-                    B[j][k] = a1;
-                    B[j + 1][k] = a2;
-                    B[j + 2][k] = a3;
-                    B[j + 3][k] = a4;
+                B[j][k] = temp[0];
+                B[j + 1][k] = temp[1];
+                B[j + 2][k] = temp[2];
+                B[j + 3][k] = temp[3];
 
-                    // Temporarily store the upper-right part
-                    B[j][k + 4] = a5;
-                    B[j + 1][k + 4] = a6;
-                    B[j + 2][k + 4] = a7;
-                    B[j + 3][k + 4] = a8;
-                }
+                B[j][k + 4] = temp[4];
+                B[j + 1][k + 4] = temp[5];
+                B[j + 2][k + 4] = temp[6];
+                B[j + 3][k + 4] = temp[7];
+            }
 
-                // Stage 2: exchange upper-right and lower-left
-                for (l = j; l < j + 4; l++) {
+            for (l = j; l < j + 4; l++) {
 
-                    a1 = B[l][i + 4];
-                    a2 = B[l][i + 5];
-                    a3 = B[l][i + 6];
-                    a4 = B[l][i + 7];
+                temp[0] = B[l][i + 4];
+                temp[1] = B[l][i + 5];
+                temp[2] = B[l][i + 6];
+                temp[3] = B[l][i + 7];
 
-                    a5 = A[i + 4][l];
-                    a6 = A[i + 5][l];
-                    a7 = A[i + 6][l];
-                    a8 = A[i + 7][l];
+                temp[4] = A[i + 4][l];
+                temp[5] = A[i + 5][l];
+                temp[6] = A[i + 6][l];
+                temp[7] = A[i + 7][l];
 
-                    // Store lower-left in its final position
-                    B[l][i + 4] = a5;
-                    B[l][i + 5] = a6;
-                    B[l][i + 6] = a7;
-                    B[l][i + 7] = a8;
+                B[l][i + 4] = temp[4];
+                B[l][i + 5] = temp[5];
+                B[l][i + 6] = temp[6];
+                B[l][i + 7] = temp[7];
 
-                    // Move upper-right to its final position
-                    B[l + 4][i] = a1;
-                    B[l + 4][i + 1] = a2;
-                    B[l + 4][i + 2] = a3;
-                    B[l + 4][i + 3] = a4;
-                }
+                B[l + 4][i] = temp[0];
+                B[l + 4][i + 1] = temp[1];
+                B[l + 4][i + 2] = temp[2];
+                B[l + 4][i + 3] = temp[3];
+            }
 
-                // Stage 3: transpose the lower-right part
-                for (k = i + 4; k < i + 8; k++) {
+            for (k = i + 4; k < i + 8; k++) {
 
-                    a1 = A[k][j + 4];
-                    a2 = A[k][j + 5];
-                    a3 = A[k][j + 6];
-                    a4 = A[k][j + 7];
+                temp[0] = A[k][j + 4];
+                temp[1] = A[k][j + 5];
+                temp[2] = A[k][j + 6];
+                temp[3] = A[k][j + 7];
 
-                    B[j + 4][k] = a1;
-                    B[j + 5][k] = a2;
-                    B[j + 6][k] = a3;
-                    B[j + 7][k] = a4;
-                }
+                B[j + 4][k] = temp[0];
+                B[j + 5][k] = temp[1];
+                B[j + 6][k] = temp[2];
+                B[j + 7][k] = temp[3];
             }
         }
-
-        return;
     }
-        if (M == 32 && N == 32) {
+
+    return;
+}
+    if (M == 32 && N == 32) {
 
         for (i = 0; i < N; i += 8) {
             for (j = 0; j < M; j += 8) {
@@ -122,9 +115,8 @@ void transpose_submit(int M, int N, int A[N][M], int B[M][N])
                         }
                     }
 
-                    if (diag_found) {
+                    if (diag_found)
                         B[ii][ii] = diag;
-                    }
                 }
             }
         }
@@ -149,9 +141,8 @@ void transpose_submit(int M, int N, int A[N][M], int B[M][N])
                     }
                 }
 
-                if (diag_found) {
+                if (diag_found)
                     B[ii][ii] = diag;
-                }
             }
         }
     }
