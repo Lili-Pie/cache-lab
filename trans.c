@@ -22,6 +22,139 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N]);
 char transpose_submit_desc[] = "Transpose submission";
 void transpose_submit(int M, int N, int A[N][M], int B[M][N])
 {
+    int i, j, k, l;
+    int ii, jj;
+    int a1, a2, a3, a4;
+    int a5, a6, a7, a8;
+    int diag, diag_found;
+
+    // Special optimization for 64x64
+    if (M == 64 && N == 64) {
+
+        for (i = 0; i < 64; i += 8) {
+            for (j = 0; j < 64; j += 8) {
+
+                // Stage 1: transpose the upper half
+                for (k = i; k < i + 4; k++) {
+
+                    a1 = A[k][j];
+                    a2 = A[k][j + 1];
+                    a3 = A[k][j + 2];
+                    a4 = A[k][j + 3];
+
+                    a5 = A[k][j + 4];
+                    a6 = A[k][j + 5];
+                    a7 = A[k][j + 6];
+                    a8 = A[k][j + 7];
+
+                    B[j][k] = a1;
+                    B[j + 1][k] = a2;
+                    B[j + 2][k] = a3;
+                    B[j + 3][k] = a4;
+
+                    // Temporarily store the upper-right part
+                    B[j][k + 4] = a5;
+                    B[j + 1][k + 4] = a6;
+                    B[j + 2][k + 4] = a7;
+                    B[j + 3][k + 4] = a8;
+                }
+
+                // Stage 2: exchange upper-right and lower-left
+                for (l = j; l < j + 4; l++) {
+
+                    a1 = B[l][i + 4];
+                    a2 = B[l][i + 5];
+                    a3 = B[l][i + 6];
+                    a4 = B[l][i + 7];
+
+                    a5 = A[i + 4][l];
+                    a6 = A[i + 5][l];
+                    a7 = A[i + 6][l];
+                    a8 = A[i + 7][l];
+
+                    // Store lower-left in its final position
+                    B[l][i + 4] = a5;
+                    B[l][i + 5] = a6;
+                    B[l][i + 6] = a7;
+                    B[l][i + 7] = a8;
+
+                    // Move upper-right to its final position
+                    B[l + 4][i] = a1;
+                    B[l + 4][i + 1] = a2;
+                    B[l + 4][i + 2] = a3;
+                    B[l + 4][i + 3] = a4;
+                }
+
+                // Stage 3: transpose the lower-right part
+                for (k = i + 4; k < i + 8; k++) {
+
+                    a1 = A[k][j + 4];
+                    a2 = A[k][j + 5];
+                    a3 = A[k][j + 6];
+                    a4 = A[k][j + 7];
+
+                    B[j + 4][k] = a1;
+                    B[j + 5][k] = a2;
+                    B[j + 6][k] = a3;
+                    B[j + 7][k] = a4;
+                }
+            }
+        }
+
+        return;
+    }
+        if (M == 32 && N == 32) {
+
+        for (i = 0; i < N; i += 8) {
+            for (j = 0; j < M; j += 8) {
+
+                for (ii = i; ii < i + 8; ii++) {
+
+                    diag_found = 0;
+
+                    for (jj = j; jj < j + 8; jj++) {
+
+                        if (ii == jj) {
+                            diag = A[ii][jj];
+                            diag_found = 1;
+                        } else {
+                            B[jj][ii] = A[ii][jj];
+                        }
+                    }
+
+                    if (diag_found) {
+                        B[ii][ii] = diag;
+                    }
+                }
+            }
+        }
+
+        return;
+    }
+
+    for (i = 0; i < N; i += 16) {
+        for (j = 0; j < M; j += 16) {
+
+            for (ii = i; ii < i + 16 && ii < N; ii++) {
+
+                diag_found = 0;
+
+                for (jj = j; jj < j + 16 && jj < M; jj++) {
+
+                    if (ii == jj) {
+                        diag = A[ii][jj];
+                        diag_found = 1;
+                    } else {
+                        B[jj][ii] = A[ii][jj];
+                    }
+                }
+
+                if (diag_found) {
+                    B[ii][ii] = diag;
+                }
+            }
+        }
+    }
 }
 
 /*
